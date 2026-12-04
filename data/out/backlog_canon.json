@@ -2,20 +2,20 @@
 {
 "pool": "Unread shelf",
 "canon": "Classic",
-"books": 11,
-"pages": 4281
+"books": 10,
+"pages": 3328
 },
 {
 "pool": "Unread shelf",
 "canon": "Canonical work",
-"books": 132,
-"pages": 72193
+"books": 131,
+"pages": 71281
 },
 {
 "pool": "Unread shelf",
 "canon": "Not canon",
-"books": 182,
-"pages": 97304
+"books": 203,
+"pages": 101783
 },
 {
 "pool": "Wishlist",
@@ -32,7 +32,7 @@
 {
 "pool": "Wishlist",
 "canon": "Not canon",
-"books": 433,
-"pages": 206851
+"books": 459,
+"pages": 209828
 }
 ]

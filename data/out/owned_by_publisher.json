@@ -8,6 +8,10 @@
 "copies": 72
 },
 {
+"publisher": "O'Reilly Media / Humble Bundle epub (sideloaded)",
+"copies": 25
+},
+{
 "publisher": "Princeton University Press",
 "copies": 24
 },
@@ -20,11 +24,11 @@
 "copies": 14
 },
 {
-"publisher": "Norton Critical Edition",
-"copies": 13
+"publisher": "Simon & Schuster",
+"copies": 14
 },
 {
-"publisher": "Simon & Schuster",
+"publisher": "Norton Critical Edition",
 "copies": 13
 },
 {
@@ -48,16 +52,16 @@
 "copies": 7
 },
 {
+"publisher": "O'Reilly Media",
+"copies": 6
+},
+{
 "publisher": "Yale University Press",
 "copies": 6
 },
 {
 "publisher": "Tor Books",
 "copies": 6
-},
-{
-"publisher": "O'Reilly Media",
-"copies": 5
 },
 {
 "publisher": "Modern Library",
@@ -73,10 +77,6 @@
 },
 {
 "publisher": "Oxford University Press",
-"copies": 5
-},
-{
-"publisher": "Random House",
 "copies": 5
 }
 ]

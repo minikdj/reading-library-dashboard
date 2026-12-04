@@ -8,67 +8,67 @@
 {
 "pool": "Unread shelf",
 "length": "200–399",
-"books": 85,
-"pages": 26015
+"books": 92,
+"pages": 28458
 },
 {
 "pool": "Unread shelf",
 "length": "400–599",
-"books": 71,
-"pages": 34763
+"books": 75,
+"pages": 36804
 },
 {
 "pool": "Unread shelf",
 "length": "600–899",
-"books": 61,
-"pages": 45851
+"books": 63,
+"pages": 47436
 },
 {
 "pool": "Unread shelf",
 "length": "900+",
-"books": 55,
-"pages": 65547
+"books": 52,
+"pages": 62092
 },
 {
 "pool": "Unread shelf",
 "length": "No page count",
-"books": 41,
+"books": 50,
 "pages": 0
 },
 {
 "pool": "Wishlist",
 "length": "Under 200",
-"books": 52,
-"pages": 7487
+"books": 53,
+"pages": 7661
 },
 {
 "pool": "Wishlist",
 "length": "200–399",
-"books": 212,
-"pages": 65779
+"books": 213,
+"pages": 65995
 },
 {
 "pool": "Wishlist",
 "length": "400–599",
-"books": 109,
-"pages": 54909
+"books": 111,
+"pages": 55768
 },
 {
 "pool": "Wishlist",
 "length": "600–899",
-"books": 100,
-"pages": 71217
+"books": 101,
+"pages": 71905
 },
 {
 "pool": "Wishlist",
 "length": "900+",
-"books": 36,
-"pages": 42951
+"books": 37,
+"pages": 43991
 },
 {
 "pool": "Wishlist",
 "length": "No page count",
-"books": 1,
+"books": 21,
 "pages": 0
 }
 ]

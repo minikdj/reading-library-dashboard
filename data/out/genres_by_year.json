@@ -591,7 +591,7 @@
 "genre": "Literary fiction",
 "fiction": "Fiction",
 "year": 2026,
-"reads": 6
+"reads": 7
 },
 {
 "genre": "Philosophy",
@@ -609,13 +609,13 @@
 "genre": "History",
 "fiction": "Non-fiction",
 "year": 2026,
-"reads": 14
+"reads": 16
 },
 {
 "genre": "Computer science",
 "fiction": "Non-fiction",
 "year": 2026,
-"reads": 5
+"reads": 6
 },
 {
 "genre": "Literary criticism",
@@ -639,11 +639,17 @@
 "genre": "Satire",
 "fiction": "Fiction",
 "year": 2026,
-"reads": 1
+"reads": 2
 },
 {
 "genre": "Western",
 "fiction": "Fiction",
+"year": 2026,
+"reads": 2
+},
+{
+"genre": "Science",
+"fiction": "Non-fiction",
 "year": 2026,
 "reads": 1
 },
@@ -657,7 +663,7 @@
 "genre": "Memoir",
 "fiction": "Non-fiction",
 "year": 2026,
-"reads": 1
+"reads": 2
 },
 {
 "genre": "Fantasy",
@@ -669,7 +675,7 @@
 "genre": "Natural history",
 "fiction": "Non-fiction",
 "year": 2026,
-"reads": 3
+"reads": 4
 },
 {
 "genre": "Religion",

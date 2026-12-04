@@ -2,16 +2,16 @@
 {
 "genre": "History",
 "fiction": "Non-fiction",
-"reads": 55,
-"books": 55,
-"pages": 29292
+"reads": 57,
+"books": 57,
+"pages": 30002
 },
 {
 "genre": "Literary fiction",
 "fiction": "Fiction",
-"reads": 42,
-"books": 41,
-"pages": 17197
+"reads": 43,
+"books": 42,
+"pages": 18006
 },
 {
 "genre": "Philosophy",
@@ -42,18 +42,25 @@
 "pages": 5234
 },
 {
+"genre": "Science",
+"fiction": "Non-fiction",
+"reads": 11,
+"books": 11,
+"pages": 4547
+},
+{
+"genre": "Memoir",
+"fiction": "Non-fiction",
+"reads": 11,
+"books": 11,
+"pages": 3250
+},
+{
 "genre": "Historical fiction",
 "fiction": "Fiction",
 "reads": 10,
 "books": 10,
 "pages": 5403
-},
-{
-"genre": "Science",
-"fiction": "Non-fiction",
-"reads": 10,
-"books": 10,
-"pages": 4377
 },
 {
 "genre": "Mythology",
@@ -63,11 +70,18 @@
 "pages": 4913
 },
 {
-"genre": "Memoir",
+"genre": "Computer science",
 "fiction": "Non-fiction",
-"reads": 10,
-"books": 10,
-"pages": 2785
+"reads": 9,
+"books": 9,
+"pages": 4859
+},
+{
+"genre": "Satire",
+"fiction": "Fiction",
+"reads": 9,
+"books": 9,
+"pages": 3426
 },
 {
 "genre": "Fantasy",
@@ -75,20 +89,6 @@
 "reads": 9,
 "books": 9,
 "pages": 5978
-},
-{
-"genre": "Computer science",
-"fiction": "Non-fiction",
-"reads": 8,
-"books": 8,
-"pages": 4088
-},
-{
-"genre": "Satire",
-"fiction": "Fiction",
-"reads": 8,
-"books": 8,
-"pages": 2617
 },
 {
 "genre": "Sci-fi",
@@ -119,6 +119,13 @@
 "pages": 1059
 },
 {
+"genre": "Natural history",
+"fiction": "Non-fiction",
+"reads": 6,
+"books": 6,
+"pages": 1590
+},
+{
 "genre": "Mystery",
 "fiction": "Fiction",
 "reads": 6,
@@ -145,13 +152,6 @@
 "reads": 6,
 "books": 6,
 "pages": 2456
-},
-{
-"genre": "Natural history",
-"fiction": "Non-fiction",
-"reads": 5,
-"books": 5,
-"pages": 1420
 },
 {
 "genre": "Children’s",
@@ -196,6 +196,13 @@
 "pages": 1344
 },
 {
+"genre": "Western",
+"fiction": "Fiction",
+"reads": 2,
+"books": 1,
+"pages": 1928
+},
+{
 "genre": "Thriller",
 "fiction": "Fiction",
 "reads": 2,
@@ -236,13 +243,6 @@
 "reads": 2,
 "books": 2,
 "pages": 272
-},
-{
-"genre": "Western",
-"fiction": "Fiction",
-"reads": 1,
-"books": 1,
-"pages": 964
 },
 {
 "genre": "Books about books",
