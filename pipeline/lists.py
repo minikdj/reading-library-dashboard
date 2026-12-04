@@ -4,11 +4,11 @@ import json, re, unicodedata, difflib, sys
 from collections import defaultdict
 
 B = json.load(open('data/raw/books.json'))
-A = {a['url'][23:]: a for a in json.load(open('data/raw/authors.json'))}
+A = {a['url'][-32:]: a for a in json.load(open('data/raw/authors.json'))}
 R = json.load(open('data/raw/reads.json'))
 E = json.load(open('data/raw/editions.json'))
-read_ids = {json.loads(r['Book'])[0][23:] for r in R if r.get('Outcome') == 'Finished'}
-owned_ids = {b[23:] for e in E if e.get('Owned') == '__YES__' and not e.get('date:Disposed:start') for b in json.loads(e['Book'] or '[]')}
+read_ids = {json.loads(r['Book'])[0][-32:] for r in R if r.get('Outcome') == 'Finished'}
+owned_ids = {b[-32:] for e in E if e.get('Owned') == '__YES__' and not e.get('date:Disposed:start') for b in json.loads(e['Book'] or '[]')}
 
 STOP = {'the', 'a', 'an', 'of', 'and', 'in', 'to', 'on', 'de', 'la', 'le', 'les', 'der', 'die', 'das', 'other', 'poems', 'selected', 'complete', 'works', 'plays', 'edition', 'penguin', 'classics'}
 def norm(s):
@@ -19,7 +19,7 @@ def norm(s):
     toks = [t for t in s.split() if t not in STOP]
     return ' '.join(toks)
 def authors_of(b):
-    return [A[a]['Name'] for a in [u[23:] for u in json.loads(b.get('Author') or '[]')] if a in A]
+    return [A[a]['Name'] for a in [u[-32:] for u in json.loads(b.get('Author') or '[]')] if a in A]
 def surname(name):
     name = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode().lower()
     toks = re.sub(r'[^a-z ]', ' ', name).split()
@@ -27,7 +27,7 @@ def surname(name):
 
 for b in B:
     b['_n'] = norm(b['Title']); b['_auth'] = authors_of(b); b['_sur'] = {surname(a) for a in b['_auth']}
-    b['_id'] = b['url'][23:]
+    b['_id'] = b['url'][-32:]
     b['_st'] = 'Read' if b['_id'] in read_ids else ('Owned' if b['_id'] in owned_ids else '')
 
 steve100 = """Heart of Darkness - Joseph Conrad

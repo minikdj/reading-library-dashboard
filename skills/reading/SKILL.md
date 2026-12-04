@@ -1,6 +1,6 @@
 ---
 name: "reading"
-description: "Use when Dan logs reading (started, finished, DNF, paused), adds or buys a book, sells or gives one away, borrows from the library, wishlists a book, or asks about his library — all kept in the Notion Library databases."
+description: "Use when Dan logs reading (started, finished, DNF, paused), adds or buys a book, sells or gives one away, borrows from the library, wishlists a book, asks about his library, or checks what he owns or is hunting for while book shopping — all kept in the Notion Library databases."
 ---
 
 # Dan's reading library (Notion)
@@ -9,11 +9,32 @@ Dan keeps his books in four linked Notion databases under **Media › Library**.
 
 ## Before you write anything
 
-1. **Read the runbook:** `notion-fetch` page `3fb1b15c8b7781409d37e348858b0b04` ("Library runbook (for Claude)"). It is the source of truth. If it disagrees with this skill, the runbook wins, because Dan's decisions are logged there as they are made.
+1. **Read the runbook once per conversation, before the first write:** `notion-fetch` page `3fb1b15c8b7781409d37e348858b0b04` ("Library runbook (for Claude)"). Read-only questions (shopping checks, "do I own X?", "what am I reading?") don't need it. It is the source of truth. If it disagrees with this skill, the runbook wins, because Dan's decisions are logged there as they are made.
 2. **Use only the Notion connector tools** (`notion-query-data-sources`, `notion-create-pages`, `notion-update-page`, `notion-fetch`).
    - Never use the local `notion-reading-list` tools (`add_book`, `update_book`, `query_books`). They write to the archived old Reading List.
    - Never write to the Old Reading List (`collection://bae2599f-4319-42a8-9f23-89919c21e23e`).
 3. **Get today's date** from the current-time tool. Don't guess it.
+
+## Notion call budget (Dan is not on Notion Business)
+
+SQL **and rows mode** draw on one small **hourly allowance for the whole workspace** (Notion calls it the Query Data Source allowance), shared by every chat and connected app. It counts queries, not rows, and once it's used up every SQL and rows-mode query fails for up to an hour. That happened on 2026-10-22, 2026-11-12 and 2026-12-04. **Only view mode doesn't use it** (the error itself says "View mode with a database view URL still works"). So every SQL or rows-mode call costs the same one unit: make each one answer everything at once, and keep a conversation to a handful.
+
+- **Lookups: rows mode, one call per question.** Use `mode: "rows"` with a `filter` and **always** `filter_properties` for any lookup it can express:
+  - title: `string_contains`
+  - ISBN: `string_is`
+  - a Book's copies: `relation_contains` on `Book`, with the value as the page URL `https://app.notion.com/p/<32-hex id>` (a bare id fails)
+  - select, checkbox and date filters; formulas through `resultFilter`
+  - Put variants in one `or` group in a single call: subtitle variants, or every book from a photo of spines.
+- **SQL only when rows mode can't do it:** aggregates (COUNT, SUM), `json_each`, or a LIKE over many free-text fields. Never page a table with LIMIT/OFFSET. Multi-data-source joins aren't available on this plan.
+- **More than 100 rows, or any pass over a whole table:** use view mode on a saved view, with `page_size` 100, following `next_cursor`. It's the only read that's free of the allowance, but it returns every property (about 2.5 KB a row, formulas as unresolved references), so save the results to a file and compute in Python. A view with the right filter (Want to read, Hunting list, Books read) answers a list question in one free call.
+- **Never fetch the same thing twice in a conversation.** Keep ids and results from earlier calls. Create and update responses already show what was written.
+- **No discovery fetches.** The property names, options and formats are in this skill. Don't fetch a data source's schema or sample pages to learn them. Fetch a schema only right before DDL that re-sends a full option list.
+- **Writes:**
+  - Decide every property before creating a page. Never create a page and then update it in the same turn: put `Series`, `Collect as`, `Lists`, `Wishlisted` and `Notes` in the create call.
+  - Use one `notion-create-pages` call per data source, holding all of its pages. Go in order Authors → Books → Editions → Reads, since each step needs ids from the one before.
+  - Covers: call `notion-create-attachment` first. Then, in the create calls, give the Edition `Cover: [{"type":"file_upload","file_upload":{"id":"…"}}]` and give the Book page a `cover` URL. Don't set covers in follow-up updates.
+  - Runbook: at most one write per turn, putting every change in one `update_content` call as `content_updates`. To insert text, replace an anchor line with the anchor plus the new text.
+- **If you hit a limit:** don't retry in a loop. SQL and rows mode fail together, so switch to view mode on a saved view, or tell Dan what's pending until the allowance resets (the error says when). If writes are throttled, wait about 60 s once, then tell Dan what's still pending.
 
 ## Databases
 
@@ -33,8 +54,8 @@ When creating pages, use `parent: {"data_source_id": "<uuid without collection:/
 - **Owning ≠ reading.** Never mark a copy read because he owns it, and never mark a copy owned because he read it. He sometimes owns a different translation from the one he read; for example, Don Quixote: he read Grossman and owns Rutherford.
 - **Never delete** a Book, Edition or Read to record a change in the real world. A sold copy keeps its row and gets a Disposed date. Moving pages to Trash needs Dan's explicit OK on the exact list, and is only for data errors such as duplicates.
 - **Derived fields are never set by hand:**
-  - Books: Status, Owned n, Disposed n, Times read, Open reads, Attempts, Formats owned, Translators, Missing, First read, Last read, Read this year, Read when.
-  - Editions: Owned n, Disposed n, Owned format, Format text, Translator names, Missing, Title check.
+  - Books: Status, Owned n, Disposed n, Times read, Open reads, Attempts, Formats owned, Copies owned, Hunting, Translators, Missing, First read, Last read, Read this year, Read when.
+  - Editions: Owned n, Disposed n, Owned format, Owned copy, Format text, Translator names, Missing, Title check.
   - Reads: Status, Year, Days, Format, Edition format, Book pages, Edition pages, Pages counted, Finished this year, When, Finished n, Open n.
   - Book Status works out to: Reading › Read › Abandoned › Unread (owns a copy) › Previously owned › Wishlist.
 - **Uncertain matches:** if you can't tell which Book or Edition he means, ask him. If he isn't around, write `UNSURE: <why>` in Notes and tell him.
@@ -62,7 +83,8 @@ When creating pages, use `parent: {"data_source_id": "<uuid without collection:/
 - `Form`: Novel, Novella, Short stories, Epic, Play, Poetry, Essay, Essay collection, Letters, Narrative nonfiction, Treatise, Scripture, Reference, Textbook, Technical, Graphic novel, Comic, Picture book, Pamphlet, Anthology
 - `Genre` (multi-select): History, Philosophy, Religion, Science, Natural history, Biography, Memoir, Economics, Politics, Current events, Psychology, Self help, Medicine, Math, Computer science, Art history, Travel, Literary fiction, Historical fiction, Classic, Canonical work, Fantasy, Sci-fi, Horror, Mystery, Thriller, Romance, Western, Satire, Mythology, Children’s (typographic ’), YA, Books about books, True crime, Literary criticism, Journalism, Animals, Gardening, Cooking, Business, Language
   - New options can't be written until they exist in the schema. Adding one via DDL means re-sending the full option list; never rename an option through the API, because it strips that option from every row.
-- `Lists`: Up next, Goodreads WTR (Steve 100 is unused). `Wishlisted` = the date it was added to a list.
+- `Lists`: Goodreads WTR, Steve 100, Western Canon, Software learning, Collecting, Up next. Steve 100 and Western Canon are Steve's two lists (80 and 81 Books on 2026-12-04; the desktop dashboard tracks them entry by entry); Up next is on 1 Book. `Wishlisted` = the date it was added to a list.
+- `Series` (select; a new series needs a DDL option first, re-sending the full option list), `Series no.` (number), `Collect as` (select: Hardcover / Paperback / Any paper = the copy he's hunting for). **Opt-in only:** set these only for a set Dan says he's collecting. Most books aren't (he doesn't want the other Lonesome Dove novels). Never tag series in bulk.
 - `Genre auto` (checkbox): ✓ = genre data filled by Claude and not yet confirmed by Dan.
 - `Source`: Manual (use this for new Books), Shelf photo, Kindle library, Goodreads, Migrated
 
@@ -93,12 +115,12 @@ When creating pages, use `parent: {"data_source_id": "<uuid without collection:/
 
 ## Finding things
 
-- **Book:** search by title in SQL, then confirm the author: `SELECT Title, Author, url FROM "<Books>" WHERE Title LIKE ?` with params `["%<word>%"]`.
+- **Book:** rows mode on Books with `Title` `string_contains` "<word>" (an `or` group for variants) and `filter_properties` ["Title", "Author", "Series", "Series no.", "Collect as", "Lists"]. Then confirm the author.
   - Look for subtitle variants and alternate titles. Duplicates have come from "Foundation" vs "Foundation: The History of England…", and from "Arabian Nights" vs "The Thousand and One Nights".
 - **Author:** check both `Name` and `Sort name` ("Last, First") before creating one. The Author's `Roles` should include Author, Translator and/or Editor as appropriate.
-- **His copies of a Book:** `SELECT Edition, Format, Owned, "date:Disposed:start", url FROM "<Editions>" WHERE Book LIKE '%'||?||'%'` with the Book's 32-hex id.
-- **Page id** = `substr(url, 24)` in SQL. Relations take bare 32-hex ids.
-- SQL can't see formulas or rollups. To filter on Status and similar fields, use rows mode with a formula `resultFilter`. SQL returns at most 100 rows; page through with LIMIT/OFFSET.
+- **His copies of a Book:** rows mode on Editions with `Book` `relation_contains` `https://app.notion.com/p/<id>` (an `or` group for several Books) and `filter_properties` ["Edition", "Format", "Binding", "Owned", "Disposed", "Translator", "Publisher", "Year"]. Owned = `Owned` ✓ and no Disposed date.
+- **Page id** = the url's last 32 hex characters (rows and view mode give `https://app.notion.com/p/<id>`). Relations take bare 32-hex ids; relation *filters* in rows mode take the full page URL.
+- Formulas and rollups: SQL can't see them, and plain rows mode returns them as unresolved references. To filter on Status, Hunting and similar fields, use rows mode with a formula `resultFilter`. For more than 100 rows, use view mode with a cursor, not SQL paging.
 
 ## Workflows
 
@@ -175,6 +197,21 @@ The nightly Goodreads sync (repo `sync/goodreads_sync.py`) creates and closes Re
 - "Do I own X?" → the Book's Editions with `Owned` ✓ and no Disposed date. Say which formats.
 - Answer in the chat. Don't create pages for one-off questions.
 
+### Shopping check ("do I have X?", "what am I missing from <series>?", a photo of spines)
+Dan is in a used bookstore on his phone. Answer fast and short, in chat, and write nothing unless he buys.
+1. **Identify:** ISBN first (Editions.ISBN-13), else title and author. For a photo of spines, read every title you can and check them all in one pass.
+2. **Two rows-mode calls, no SQL** (each counts against the shared allowance, so not more): Books by title (an `or` group covering every book asked about) or by `Series`, then Editions for all those Books in one `or` group (see *Finding things*). Query Reads only when whether he read it matters.
+3. **Per book, 1–3 lines:**
+   - **Own:** each copy ("Hardcover, S&S 1965 + Kindle") or "no copy" ("previously owned" if one was disposed).
+   - **Read / wanted:** finished (year), on a want list, wanted translator.
+   - **If he's collecting the series:** "vol. 9 of 11 · still hunting 1, 2, 3…" (volumes whose `Collect as` copy he doesn't own).
+   - **Verdict** from his own rules: "Hunting: buy if it's a hardcover", "You already have the hardcover", "Different translation from your copy (X vs Y)".
+   - For a series he isn't collecting, mention it at most in passing, never as hunting.
+4. **Tell him what to check on the copy in hand:** binding vs `Collect as`; the translator on the copyright page vs his copy's translator; publisher or edition when the Book's Notes name one.
+5. **If he buys:** run *"I bought / got / was given X"*; Hunting clears itself.
+6. **Starting a collection** (only when he says so): add the Series option, create any missing volume Books, set `Series`, `Series no.`, `Collect as`, Lists "Collecting" + `Wishlisted` = today, and Notes "<Series>, vol. N (of M). Collecting: <edition>".
+- `Hunting` (Books formula): "Yes" = still looking; "Check binding" = he owns a paper copy whose Binding is blank; blank = he has it or isn't collecting. Views: Books › Hunting list 🔎 and Books › Series 📚.
+
 ### Batch imports (Libib CSV, Kindle library, Goodreads export)
 Follow the runbook's *Batch shelf scan* and *Goodreads export CSV* procedures. In outline:
 1. Match on ISBN first, then on title + author.
@@ -182,13 +219,14 @@ Follow the runbook's *Batch shelf scan* and *Goodreads export CSV* procedures. I
    - If they aren't, create a new Edition, and leave the old copy and its Reads as they are.
 2. Plan everything in a scratch file and show Dan the counts and any UNSURE matches.
 3. Write in batches of up to 100 pages with `notion-create-pages`.
-4. Verify with a query afterwards.
+4. Verify with one view-mode or rows-mode pass afterwards, not SQL paging.
 
 The old to-read list and DNF list are archived on purpose. Never import them.
 
 ## After writing
 
-- Re-query what you changed and check that the relations landed. If you touched an Edition's title or translator, check that its `Title check` is blank (rows mode with a formula `resultFilter`).
+- The create or update response shows what landed, relations included, so don't re-read stored fields. Re-query only a derived field that matters, such as `Title check` after a title or translator change, in one rows call with a formula `resultFilter`.
 - Reply in one or two lines with what changed, e.g. "Logged *Middlemarch* as finished on Oct 16 (Oxford Kindle)." No recap of steps.
 - When you close or reopen a Read that the sync created or closed, append a dated line to its `Notes` ("Closed by Dan in chat 2026-10-17") so the sync can tell your changes from its own.
+- If you changed Reads or the Reading log, refresh the "Reading this week" dashboard (artifact `34f2ba25-8b92-41f7-90a0-0d1a5e48f9be`, https://claude.ai/artifact/7YDihQYr4THhr4bfQAr5zm): read its `dash/params` document from the artifact's store and update `rev` to the current value + 1, passing the version you read. That dashboard caches its Notion results per day and per `rev`, so this is what makes the change show on its next open. Do it once per turn, after the writes. If the artifact tools aren't available, say so in the reply ("the dashboard will catch up tomorrow, or tap ⟳").
 - If Dan made a new rule or a one-off decision, append it to the runbook's **Decisions log** with the date.

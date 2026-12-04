@@ -83,7 +83,7 @@ def main():
     raw_reads = {r['id']: r for r in lib.raw_reads}
     raw_est = {}
     for r in json.loads(Path(args.raw, 'reads.json').read_text(encoding='utf-8')):
-        raw_est[r['url'][23:]] = r.get('Dates estimated') == '__YES__'
+        raw_est[r['url'][-32:]] = r.get('Dates estimated') == '__YES__'
 
     plan = {'log_rows': [], 'started_updates': [], 'report': {'no_timeline': [], 'unmatched_book': [], 'outside_any_read': [], 'finish_mismatch': [], 'started_kept': []}}
     seen_guid = set()
