@@ -38,6 +38,7 @@ Usage:
 """
 import argparse
 import html
+import http.client
 import json
 import os
 import re
@@ -596,6 +597,11 @@ class Notion:
         req = urllib.request.Request(NOTION_API + path, data=data, method=method, headers={
             'Authorization': f'Bearer {self.token}', 'Notion-Version': NOTION_VERSION,
             'Content-Type': 'application/json', 'User-Agent': USER_AGENT})
+        # Creating a page is not idempotent: after a timeout, a dropped connection or a 5xx, Notion may already
+        # have made it, and a blind retry would make a second Reading log row, Read or Book. So a create retries
+        # only on 429 (rate limited: nothing was done) and otherwise fails this step; guarded() records the error,
+        # the watermark stays, and the next run dedupes against what is in Notion before writing again.
+        creates = method == 'POST' and path in ('/pages', '/databases')
         last = None
         for attempt in range(6):
             try:
@@ -603,14 +609,18 @@ class Notion:
                     return json.loads(r.read().decode('utf-8'))
             except urllib.error.HTTPError as e:
                 detail = e.read().decode('utf-8', 'replace')[:500]
-                if e.code == 429 or e.code >= 500:
+                if e.code == 429 or (e.code >= 500 and not creates):
                     # Notion's rate limit answers 429 with Retry-After; a long rerun over history can hit it
                     wait = e.headers.get('Retry-After') if e.headers else None
                     last = f'{e.code}: {detail[:200]}'
                     time.sleep(max(float(wait) if wait and wait.replace('.', '', 1).isdigit() else 0, 2 ** attempt))
                     continue
                 raise RuntimeError(f'Notion {method} {path} -> {e.code}: {detail}')
-            except (urllib.error.URLError, TimeoutError) as e:  # a dropped connection is as temporary as a 502
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
+                # a dropped connection is as temporary as a 502; urlopen raises RemoteDisconnected and
+                # IncompleteRead (while reading the answer) unwrapped, so they are named here too
+                if creates:
+                    raise RuntimeError(f'Notion {method} {path}: no answer ({e}); not retried, as the page may exist')
                 last = str(e)
                 time.sleep(2 ** attempt)
         raise RuntimeError(f'Notion {method} {path}: gave up after retries ({last})')
@@ -732,7 +742,36 @@ def norm(s):
 
 
 def main_title(s):
-    return norm(re.split(r'[:(—]| - ', s or '', 1)[0])
+    return norm(re.split(r'[:(—]| - ', s or '', maxsplit=1)[0])
+
+
+EDITION_NOISE = re.compile(r'\s*\((?:[^()]|\([^()]*\))*\b(?:edition|deluxe|classics|library|series|prize|winner|unabridged|annotated)\b(?:[^()]|\([^()]*\))*\)\s*$', re.I)
+DATED_SUFFIX = re.compile(r'\s*\(\d{4}-\d{2}-\d{2}\)\s*$')
+BY_SUFFIX = re.compile(r'\s+by\s+([^:()]+)$', re.I)
+
+
+def work_title(title, author=''):
+    """A Goodreads title as a Book title: the work, not the listing. Drops a trailing '(YYYY-MM-DD)', a trailing
+    publisher/series/prize parenthetical ('(Penguin Classics Deluxe Edition)', '(Pulitzer Prize Winner)') and a
+    trailing 'by <the author>'. Subtitles, volume numbers and '(... #1)' series tags are kept for the matcher."""
+    t = squeeze(title or '')
+    for _ in range(3):
+        before = t
+        t = DATED_SUFFIX.sub('', t)
+        t = EDITION_NOISE.sub('', t)
+        m = BY_SUFFIX.search(t)
+        if m and author and surname(m.group(1)) == surname(author):
+            t = t[:m.start()]
+        t = t.strip()
+        if t == before:
+            break
+    return t or squeeze(title or '')
+
+
+def starts_word(s, prefix):
+    """s begins with prefix at a word boundary: 'stalin waiting for hitler' starts with 'stalin', but
+    'makioka sisters' does not start with 'm' (the main title of 'M: Son of the Century')."""
+    return bool(prefix) and (s == prefix or s.startswith(prefix + ' '))
 
 
 def segments(title):
@@ -823,7 +862,7 @@ class Library:
         cands = [b for b in self.books if b['norm'] == nt] or [b for b in self.books if b['norm'] in segs] \
             or [b for b in self.books if b['main'] in segs and b['main'] != b['norm']] \
             or [b for b in self.books if b['main'] == mt and mt] \
-            or [b for b in self.books if mt and (b['norm'].startswith(mt) or nt.startswith(b['main']))]
+            or [b for b in self.books if mt and (starts_word(b['norm'], mt) or starts_word(nt, b['main']))]
         if len(cands) > 1 and sn:
             by_author = [b for b in cands if sn in b['surnames']]
             if by_author:
@@ -1286,6 +1325,11 @@ class Run:
                 return book, 'ok'
             log('book cache: dropping stale entry', ev['gr_book_id'], '->', cached)
             del self.state['book_cache'][ev['gr_book_id']]
+        # The cache lives in a local state file that a fresh Actions checkout doesn't have, so also use the
+        # "GR <id>" a Goodreads-created Book keeps in its Notes: it still matches after Dan retitles the Book.
+        by_gr = [b for b in self.lib.books if ev['gr_book_id'] and b.get('gr_id') == ev['gr_book_id']]
+        if len(by_gr) == 1:
+            return by_gr[0], 'ok'
         return self.lib.match(ev['title'], ev['author'])
 
     def book_from_answer(self, answer):
@@ -1466,9 +1510,10 @@ class Run:
         if author and not aid:
             aid = self.store.create_author(author)
             created.append(f'Author created: \u201c{author}\u201d')
+        title = work_title(ev['title'], author)
         notes = [f'GR {ev["gr_book_id"]}' if ev.get('gr_book_id') else None, f'ISBN {ev.get("isbn") or extra.get("isbn")}' if (ev.get('isbn') or extra.get('isbn')) else None,
-                 f'created from Goodreads {self.store.today}']
-        props = {'Title': {'title': [{'text': {'content': ev['title'][:200]}}]}, 'Author': {'relation': [{'id': aid}] if aid else []},
+                 f'Goodreads title: {ev["title"]}' if title != ev['title'] else None, f'created from Goodreads {self.store.today}']
+        props = {'Title': {'title': [{'text': {'content': title[:200]}}]}, 'Author': {'relation': [{'id': aid}] if aid else []},
                  'Source': {'select': {'name': 'Goodreads'}}, 'Lists': {'multi_select': [{'name': WTR}]}, 'Wishlisted': {'date': {'start': day}},
                  'Notes': rt('; '.join(n for n in notes if n))}
         year = ev.get('published') or extra.get('book_published')
@@ -1478,14 +1523,14 @@ class Run:
         if str(pages or '').isdigit() and int(pages) > 0:
             props['Pages'] = {'number': int(pages)}
         bid = self.store.create_book(props)
-        book = self.lib.add_book({'id': bid, 'title': ev['title'], 'authors': [author] if author else [], 'lists': [WTR], 'wishlisted': day, 'gr_id': ev.get('gr_book_id'),
+        book = self.lib.add_book({'id': bid, 'title': title, 'authors': [author] if author else [], 'lists': [WTR], 'wishlisted': day, 'gr_id': ev.get('gr_book_id'),
                                   'source': 'Goodreads', 'year': props.get('Original year', {}).get('number'), 'pages': props.get('Pages', {}).get('number')})
         self.books_by_id[bid] = book
         if ev['gr_book_id']:
             self.state['book_cache'][ev['gr_book_id']] = bid
-        created.append(f'Book created: \u201c{ev["title"]}\u201d')
+        created.append(f'Book created: \u201c{title}\u201d')
         log('created', ', '.join(created))
-        self.queue.ask('Book created', f'Wants to read \u201c{ev["title"]}\u201d{(" by " + author) if author else ""}: created in Notion from Goodreads ({day})',
+        self.queue.ask('Book created', f'Wants to read \u201c{title}\u201d{(" by " + author) if author else ""}: created in Notion from Goodreads ({day})',
                        f'book:{bid}', book=bid, default_applied=True,
                        proposed=', '.join(created) + f'; Source Goodreads, Lists {WTR}' + (f', {year} · {pages} pp' if year or pages else '') + '; Genre, Form and Fiction blank',
                        options='Confirm, or fill the genres by chat; answer a Notion title if it duplicates an existing Book')

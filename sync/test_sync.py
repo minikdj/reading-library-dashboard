@@ -2,6 +2,7 @@
 
 Run with: python3 -m unittest discover sync
 """
+import io
 import json
 import os
 import re
@@ -379,6 +380,36 @@ class MatcherTests(unittest.TestCase):
 
     def test_no_match(self):
         self.assertEqual(self.m('A Book Nobody Owns'), 'no book with that title')
+
+    def test_one_letter_main_title_is_not_a_prefix_of_every_word(self):
+        # live case, 2026-11-29: "The Makioka Sisters" was asked about with the two "M: ..." books as candidates
+        lib = gs.Library(None)
+        lib.load_rows([{'id': 'b1', 'title': 'M: The Man Who Became Caravaggio', 'authors': ['Peter Robb']},
+                       {'id': 'b2', 'title': 'M: Son of the Century', 'authors': ['Antonio Scurati']}])
+        self.assertEqual(lib.match('The Makioka Sisters', "Jun'ichirō Tanizaki"), (None, 'no book with that title'))
+        # with only one such book the old prefix test matched it outright, logging the event against the wrong work
+        lib = gs.Library(None)
+        lib.load_rows([{'id': 'b1', 'title': 'M: Son of the Century', 'authors': ['Antonio Scurati']}])
+        self.assertEqual(lib.match('Middlemarch', 'George Eliot'), (None, 'no book with that title'))
+        self.assertEqual(lib.match('M', 'Antonio Scurati')[0]['id'], 'b1')
+
+    def test_goodreads_id_in_notes_finds_a_retitled_book_without_the_local_cache(self):
+        # Actions starts from a fresh checkout, so book_cache is empty; the Book's Notes keep "GR <id>"
+        lib = gs.Library(None)
+        lib.load_rows([{'id': 'b1', 'title': 'Rashomon and Seventeen Other Stories', 'authors': ['Ryūnosuke Akutagawa'], 'gr_id': '1234'},
+                       {'id': 'b2', 'title': 'Kokoro', 'authors': ['Natsume Sōseki']}])
+        run = gs.Run(gs.Store(None, None, today='2026-12-04'), lib, None, {'book_cache': {}})
+        ev = {'gr_book_id': '1234', 'title': 'Rashōmon (Penguin Classics Deluxe Edition)', 'author': 'Ryunosuke Akutagawa'}
+        self.assertEqual(run.find_book(ev)[0]['id'], 'b1')
+        # no id, or an id no Book carries: title matching as before
+        self.assertEqual(run.find_book({'gr_book_id': None, 'title': 'Kokoro', 'author': 'Natsume Soseki'})[0]['id'], 'b2')
+        self.assertEqual(run.find_book({'gr_book_id': '999', 'title': 'Kokoro', 'author': 'Natsume Soseki'})[0]['id'], 'b2')
+
+    def test_prefix_fallback_still_matches_whole_words(self):
+        lib = gs.Library(None)
+        lib.load_rows([{'id': 'b1', 'title': 'The Story of Art', 'authors': ['E.H. Gombrich']}])
+        self.assertEqual(lib.match('The Story of Art Pocket Edition', 'E.H. Gombrich')[0]['id'], 'b1')
+        self.assertEqual(lib.match('The Story of Artemis', 'Someone Else'), (None, 'no book with that title'))
 
 
 # ---------------------------------------------------------------- read_norm
@@ -1363,6 +1394,33 @@ class WishlistTests(unittest.TestCase):
         self.assertIn(ROME, q['question'])
         self.assertNotIn('Author created', q['proposed'])
 
+    def test_created_book_is_titled_as_the_work_not_the_listing(self):
+        raw = 'Rashomon and Seventeen Other Stories (Penguin Classics Deluxe Edition) by Ryunosuke Akutagawa'
+        item = wtr_item('ReadStatus401', 'Sat, 28 Nov 2026 12:31:13 -0700', '5009', raw, 'Ryūnosuke Akutagawa')
+        report, _ = self.ws.sync([item])
+        p = self.ws.n.creates(BOOKS_DS)[0]
+        self.assertEqual(_plain(p['Title']['title']), 'Rashomon and Seventeen Other Stories')
+        self.assertIn('Goodreads title: Rashomon and Seventeen Other Stories (Penguin Classics Deluxe Edition)', _plain(p['Notes']['rich_text']))
+        self.assertIn('“Rashomon and Seventeen Other Stories”', report['questions'][0]['question'])
+        # the next night the same listing finds the Book it created
+        self.ws.sync([wtr_item('ReadStatus402', 'Sun, 29 Nov 2026 12:31:13 -0700', '5009', raw, 'Ryūnosuke Akutagawa')])
+        self.assertEqual(len(self.ws.n.creates(BOOKS_DS)), 1)
+
+    def test_work_title(self):
+        wt = gs.work_title
+        self.assertEqual(wt('On the Edge: The Clinton Presidency by Elizabeth Drew (1994-11-01)', 'Elizabeth Drew'), 'On the Edge: The Clinton Presidency')
+        self.assertEqual(wt('Huey Long (Pulitzer Prize Winner)', 'T. Harry Williams'), 'Huey Long')
+        self.assertEqual(wt('Balancing Coupling in Software Design: Universal Design Principles (Addison-Wesley Signature Series (Vernon))', 'Vlad Khononov'),
+                         'Balancing Coupling in Software Design: Universal Design Principles')
+        # kept: a 'by' that isn't the author, subtitles, series tags, parentheticals that are part of the title
+        self.assertEqual(wt('The Little Princesses: The Story of the Queen’s Childhood by Her Nanny', 'Marion Crawford'),
+                         'The Little Princesses: The Story of the Queen’s Childhood by Her Nanny')
+        self.assertEqual(wt('Ordeal by Hunger: The Story of the Donner Party', 'George R. Stewart'), 'Ordeal by Hunger: The Story of the Donner Party')
+        self.assertEqual(wt('Lonesome Dove (Lonesome Dove, #1)', 'Larry McMurtry'), 'Lonesome Dove (Lonesome Dove, #1)')
+        self.assertEqual(wt('Apologia Pro Vita Sua (A Defense of One’s Life)', 'John Henry Newman'), 'Apologia Pro Vita Sua (A Defense of One’s Life)')
+        self.assertEqual(wt('Violence in the Forum: Factional Struggles in Ancient Rome (133–78 BC)', 'Natale Barca'),
+                         'Violence in the Forum: Factional Struggles in Ancient Rome (133–78 BC)')
+
     def test_missing_author_is_created_too(self):
         report, _ = self.ws.sync([self.item])
         a = self.ws.n.creates(AUTHORS_DS)
@@ -1510,6 +1568,71 @@ class FetchTests(unittest.TestCase):
         self.assertIsNone(cut)
         items, cut = gs.fetch_status('https://x/?page={page}', '2026-10-01T00:00:00-04:00', fetcher=fetcher, sleep=lambda s: None, now=NOW, max_pages=2)
         self.assertEqual(cut, '2026-11-07T20:44:00-08:00')  # history left unread: the oldest read is reported
+
+
+class NotionRetryTests(unittest.TestCase):
+    """Notion._call: what is retried, and that a page create is never sent twice after a lost answer."""
+
+    def setUp(self):
+        self._urlopen, self._sleep = gs.urllib.request.urlopen, gs.time.sleep
+        gs.time.sleep = lambda s: None
+        self.calls = []
+
+    def tearDown(self):
+        gs.urllib.request.urlopen, gs.time.sleep = self._urlopen, self._sleep
+
+    def serve(self, *outcomes):
+        """Each call takes the next outcome: an exception to raise, or a dict to answer with."""
+        outcomes = list(outcomes)
+
+        class Answer:
+            def __init__(self, body):
+                self.body = body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self):
+                return json.dumps(self.body).encode('utf-8')
+
+        def urlopen(req, timeout=60):
+            self.calls.append((req.get_method(), req.full_url))
+            o = outcomes.pop(0)
+            if isinstance(o, BaseException):
+                raise o
+            return Answer(o)
+        gs.urllib.request.urlopen = urlopen
+
+    @staticmethod
+    def http(code):
+        return gs.urllib.error.HTTPError('https://api.notion.com/v1/x', code, 'err', {}, io.BytesIO(b'{}'))
+
+    def test_a_dropped_connection_while_reading_is_retried(self):
+        # urlopen raises RemoteDisconnected unwrapped; it used to escape guarded() and end the whole run
+        self.serve(gs.http.client.RemoteDisconnected('closed'), ConnectionResetError('reset'), {'results': [], 'has_more': False})
+        self.assertEqual(gs.Notion('t').query_all('ds'), [])
+        self.assertEqual(len(self.calls), 3)
+
+    def test_updates_retry_on_5xx(self):
+        self.serve(self.http(502), {'id': 'p1'})
+        self.assertEqual(gs.Notion('t').update_page('p1', {}), {'id': 'p1'})
+        self.assertEqual(len(self.calls), 2)
+
+    def test_a_create_retries_on_429_only(self):
+        self.serve(self.http(429), {'id': 'new'})
+        self.assertEqual(gs.Notion('t').create_page('ds', {}), {'id': 'new'})
+        self.assertEqual(len(self.calls), 2)
+
+    def test_a_create_with_a_lost_answer_is_not_sent_again(self):
+        for failure in (TimeoutError('timed out'), gs.http.client.RemoteDisconnected('closed'), self.http(504)):
+            self.calls = []
+            self.serve(failure, {'id': 'duplicate'})
+            with self.assertRaises(RuntimeError):
+                gs.Notion('t').create_page('ds', {})
+            self.assertEqual(len(self.calls), 1)
 
 
 # ---------------------------------------------------------------- the pages that replaced RSS (2026-10-28)
