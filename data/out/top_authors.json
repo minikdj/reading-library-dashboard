@@ -60,6 +60,12 @@
 "pages": 1395
 },
 {
+"author": "Larry McMurtry",
+"reads": 2,
+"books": 1,
+"pages": 1928
+},
+{
 "author": "Anonymous",
 "reads": 2,
 "books": 2,
@@ -142,11 +148,5 @@
 "reads": 2,
 "books": 2,
 "pages": 1646
-},
-{
-"author": "J.R.R. Tolkien",
-"reads": 2,
-"books": 2,
-"pages": 1878
 }
 ]

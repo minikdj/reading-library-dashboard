@@ -1,1 +1,112 @@
-[]
+[
+ {
+  "kind": "Pages read",
+  "question": "Finished “Hawaii's Story by Hawaii's Queen” around 2026-12-03 (estimated); pages read = blank?",
+  "proposed": "Ended 2026-12-03 (estimated), Pages read blank",
+  "options": "Answer a page count, 'ended YYYY-MM-DD' to correct the date, or both; Confirm keeps it",
+  "default_applied": true,
+  "book": "Hawaii's Story by Hawaii's Queen",
+  "read": "Hawaii's Story by Hawaii's Queen · 2026",
+  "asked": "2026-12-04",
+  "key": "pages:41d1b15c-8b77-8131-8a45-ebb8feff0d73"
+ },
+ {
+  "kind": "Book created",
+  "question": "Wants to read “The Study: The Inner Life of Renaissance Libraries” by Andrew Hui: created in Notion from Goodreads (2026-12-02)",
+  "proposed": "Author created: “Andrew Hui”, Book created: “The Study: The Inner Life of Renaissance Libraries”; Source Goodreads, Lists Goodreads WTR; Genre, Form and Fiction blank",
+  "options": "Confirm, or fill the genres by chat; answer a Notion title if it duplicates an existing Book",
+  "default_applied": true,
+  "book": "The Study: The Inner Life of Renaissance Libraries",
+  "read": "",
+  "asked": "2026-12-03",
+  "key": "book:42b1b15c-8b77-8160-aeb8-cbb9c0cc80e1"
+ },
+ {
+  "kind": "Book created",
+  "question": "Wants to read “Coin Locker Babies” by Ryū Murakami: created in Notion from Goodreads (2026-11-28)",
+  "proposed": "Author created: “Ryū Murakami”, Book created: “Coin Locker Babies”; Source Goodreads, Lists Goodreads WTR; Genre, Form and Fiction blank",
+  "options": "Confirm, or fill the genres by chat; answer a Notion title if it duplicates an existing Book",
+  "default_applied": true,
+  "book": "Coin Locker Babies",
+  "read": "",
+  "asked": "2026-11-29",
+  "key": "book:4271b15c-8b77-81f4-8d49-d0b9ebd40b5f"
+ },
+ {
+  "kind": "Unmatched book",
+  "question": "Which Book is “The Makioka Sisters” by Jun'ichirō Tanizaki? Goodreads wishlisted on 2026-11-28: several books match: M: The Man Who Became Caravaggio (Peter Robb); M: Son of the Century (Antonio Scura",
+  "proposed": "",
+  "options": "Answer with the Notion Book's title, or 'drop'. Candidates: M: The Man Who Became Caravaggio (Peter Robb); M: Son of the Century (Antonio Scurati)",
+  "default_applied": false,
+  "book": "",
+  "read": "",
+  "asked": "2026-11-29",
+  "key": "event:Shelf9138203997:wishlisted:2026-11-28"
+ },
+ {
+  "kind": "Book created",
+  "question": "Wants to read “Snow Country” by Yasunari Kawabata: created in Notion from Goodreads (2026-11-28)",
+  "proposed": "Author created: “Yasunari Kawabata”, Book created: “Snow Country”; Source Goodreads, Lists Goodreads WTR; Genre, Form and Fiction blank",
+  "options": "Confirm, or fill the genres by chat; answer a Notion title if it duplicates an existing Book",
+  "default_applied": true,
+  "book": "Snow Country",
+  "read": "",
+  "asked": "2026-11-29",
+  "key": "book:4271b15c-8b77-814a-8634-cce957acb91e"
+ },
+ {
+  "kind": "Book created",
+  "question": "Wants to read “Kokoro” by Natsume Sōseki: created in Notion from Goodreads (2026-11-28)",
+  "proposed": "Author created: “Natsume Sōseki”, Book created: “Kokoro”; Source Goodreads, Lists Goodreads WTR; Genre, Form and Fiction blank",
+  "options": "Confirm, or fill the genres by chat; answer a Notion title if it duplicates an existing Book",
+  "default_applied": true,
+  "book": "Kokoro",
+  "read": "",
+  "asked": "2026-11-29",
+  "key": "book:4271b15c-8b77-8109-b16a-d393d16759d5"
+ },
+ {
+  "kind": "Book created",
+  "question": "Wants to read “Shanks Mare: Japan's Great Comic Novel of Travel & Ribaldry” by Jippensha Ikku: created in Notion from Goodreads (2026-11-28)",
+  "proposed": "Author created: “Jippensha Ikku”, Book created: “Shanks Mare: Japan's Great Comic Novel of Travel & Ribaldry”; Source Goodreads, Lists Goodreads WTR; Genre, Form and Fiction blank",
+  "options": "Confirm, or fill the genres by chat; answer a Notion title if it duplicates an existing Book",
+  "default_applied": true,
+  "book": "Shanks Mare: Japan's Great Comic Novel of Travel & Ribaldry",
+  "read": "",
+  "asked": "2026-11-29",
+  "key": "book:4271b15c-8b77-8113-8d81-e1cd6605ce6b"
+ },
+ {
+  "kind": "Book created",
+  "question": "Wants to read “Rashomon and Seventeen Other Stories (Penguin Classics Deluxe Edition) by Ryunosuke Akutagawa” by Ryūnosuke Akutagawa: created in Notion from Goodreads (2026-11-28)",
+  "proposed": "Author created: “Ryūnosuke Akutagawa”, Book created: “Rashomon and Seventeen Other Stories (Penguin Classics Deluxe Edition) by Ryunosuke Akutagawa”; Source Goodreads, Lists Goodreads WTR; Genre, Form and Fiction blank",
+  "options": "Confirm, or fill the genres by chat; answer a Notion title if it duplicates an existing Book",
+  "default_applied": true,
+  "book": "Rashomon and Seventeen Other Stories",
+  "read": "",
+  "asked": "2026-11-29",
+  "key": "book:4271b15c-8b77-8153-b45d-ed5c025d064f"
+ },
+ {
+  "kind": "Edition",
+  "question": "Which copy are you reading “Hawaii's Story by Hawaii's Queen” in? [default: Paper · Native Books, Inc. (Paʻi Hou)]",
+  "proposed": "Paper · Native Books, Inc. (Paʻi Hou) (the only owned copy)",
+  "options": "Paper · Native Books, Inc. (Paʻi Hou) / other (name it); Confirm keeps the default",
+  "default_applied": true,
+  "book": "Hawaii's Story by Hawaii's Queen",
+  "read": "Hawaii's Story by Hawaii's Queen · 2026",
+  "asked": "2026-11-19",
+  "key": "edition:41d1b15c-8b77-8131-8a45-ebb8feff0d73"
+ },
+ {
+  "kind": "Edition",
+  "question": "Which copy are you reading “Behind Caesar's Back: Rumor, Gossip, and the Making of the Roman Emperors” in? [default: Paper · Yale University Press]",
+  "proposed": "Paper · Yale University Press (the only owned copy)",
+  "options": "Paper · Yale University Press / other (name it); Confirm keeps the default",
+  "default_applied": true,
+  "book": "Behind Caesar's Back: Rumor, Gossip, and the Making of the Roman Emperors",
+  "read": "Behind Caesar's Back: Rumor, Gossip, and the Making of the Roman Emperors · 2026",
+  "asked": "2026-11-14",
+  "key": "edition:4181b15c-8b77-8133-afa5-de3efcea9640"
+ }
+]

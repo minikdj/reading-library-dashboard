@@ -1,11 +1,11 @@
 [
 {
 "form": "Novel",
-"books": 73
+"books": 74
 },
 {
 "form": "Narrative nonfiction",
-"books": 64
+"books": 67
 },
 {
 "form": "Treatise",
@@ -20,15 +20,15 @@
 "books": 8
 },
 {
+"form": "Technical",
+"books": 6
+},
+{
 "form": "Play",
 "books": 5
 },
 {
 "form": "Scripture",
-"books": 5
-},
-{
-"form": "Technical",
 "books": 5
 },
 {

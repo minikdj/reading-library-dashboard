@@ -26,7 +26,7 @@
 },
 {
 "century": "100s",
-"books": 3,
+"books": 2,
 "order": 1
 },
 {
@@ -86,7 +86,7 @@
 },
 {
 "century": "1800s",
-"books": 33,
+"books": 35,
 "order": 18
 },
 {
@@ -96,7 +96,7 @@
 },
 {
 "century": "2000s",
-"books": 79,
+"books": 83,
 "order": 20
 }
 ]

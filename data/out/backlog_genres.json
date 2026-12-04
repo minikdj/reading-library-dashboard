@@ -3,8 +3,8 @@
 "pool": "Unread shelf",
 "fiction": "Fiction",
 "genre": "Literary fiction",
-"books": 77,
-"pages": 37086
+"books": 76,
+"pages": 36174
 },
 {
 "pool": "Unread shelf",
@@ -31,8 +31,8 @@
 "pool": "Unread shelf",
 "fiction": "Fiction",
 "genre": "Satire",
-"books": 9,
-"pages": 3656
+"books": 8,
+"pages": 2744
 },
 {
 "pool": "Unread shelf",
@@ -115,8 +115,8 @@
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
 "genre": "History",
-"books": 86,
-"pages": 51234
+"books": 84,
+"pages": 50322
 },
 {
 "pool": "Unread shelf",
@@ -135,30 +135,37 @@
 {
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
-"genre": "Religion",
-"books": 21,
-"pages": 13045
+"genre": "Computer science",
+"books": 29,
+"pages": 7028
 },
 {
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
 "genre": "Natural history",
-"books": 20,
-"pages": 7556
+"books": 19,
+"pages": 7332
+},
+{
+"pool": "Unread shelf",
+"fiction": "Non-fiction",
+"genre": "Religion",
+"books": 19,
+"pages": 12353
 },
 {
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
 "genre": "Memoir",
-"books": 17,
-"pages": 7603
+"books": 16,
+"pages": 7138
 },
 {
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
 "genre": "Philosophy",
-"books": 14,
-"pages": 7936
+"books": 15,
+"pages": 8834
 },
 {
 "pool": "Unread shelf",
@@ -171,8 +178,8 @@
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
 "genre": "Science",
-"books": 12,
-"pages": 4549
+"books": 11,
+"pages": 4325
 },
 {
 "pool": "Unread shelf",
@@ -219,9 +226,16 @@
 {
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
-"genre": "Computer science",
-"books": 3,
-"pages": 776
+"genre": "Business",
+"books": 4,
+"pages": 1395
+},
+{
+"pool": "Unread shelf",
+"fiction": "Non-fiction",
+"genre": "Math",
+"books": 4,
+"pages": 272
 },
 {
 "pool": "Unread shelf",
@@ -247,13 +261,6 @@
 {
 "pool": "Unread shelf",
 "fiction": "Non-fiction",
-"genre": "Business",
-"books": 2,
-"pages": 917
-},
-{
-"pool": "Unread shelf",
-"fiction": "Non-fiction",
 "genre": "Travel",
 "books": 2,
 "pages": 342
@@ -271,13 +278,6 @@
 "genre": "Gardening",
 "books": 1,
 "pages": 280
-},
-{
-"pool": "Unread shelf",
-"fiction": "Non-fiction",
-"genre": "Math",
-"books": 1,
-"pages": 272
 },
 {
 "pool": "Unread shelf",
@@ -409,22 +409,22 @@
 "pool": "Wishlist",
 "fiction": "Non-fiction",
 "genre": "History",
-"books": 154,
-"pages": 86283
+"books": 165,
+"pages": 88011
 },
 {
 "pool": "Wishlist",
 "fiction": "Non-fiction",
 "genre": "Biography",
-"books": 64,
-"pages": 34453
+"books": 66,
+"pages": 36181
 },
 {
 "pool": "Wishlist",
 "fiction": "Non-fiction",
 "genre": "Politics",
-"books": 49,
-"pages": 20775
+"books": 51,
+"pages": 22503
 },
 {
 "pool": "Wishlist",
@@ -444,7 +444,7 @@
 "pool": "Wishlist",
 "fiction": "Non-fiction",
 "genre": "Religion",
-"books": 29,
+"books": 32,
 "pages": 17794
 },
 {
@@ -464,16 +464,16 @@
 {
 "pool": "Wishlist",
 "fiction": "Non-fiction",
-"genre": "Science",
-"books": 17,
-"pages": 5574
+"genre": "Philosophy",
+"books": 18,
+"pages": 6860
 },
 {
 "pool": "Wishlist",
 "fiction": "Non-fiction",
-"genre": "Philosophy",
-"books": 14,
-"pages": 6860
+"genre": "Science",
+"books": 18,
+"pages": 5574
 },
 {
 "pool": "Wishlist",
@@ -562,16 +562,16 @@
 {
 "pool": "Wishlist",
 "fiction": "Non-fiction",
-"genre": "Cooking",
-"books": 2,
-"pages": 867
+"genre": "Art history",
+"books": 3,
+"pages": 1306
 },
 {
 "pool": "Wishlist",
 "fiction": "Non-fiction",
-"genre": "Art history",
+"genre": "Cooking",
 "books": 2,
-"pages": 1306
+"pages": 867
 },
 {
 "pool": "Wishlist",
@@ -591,7 +591,7 @@
 "pool": "Wishlist",
 "fiction": "Unknown",
 "genre": "No genre",
-"books": 5,
-"pages": 1081
+"books": 20,
+"pages": 2330
 }
 ]

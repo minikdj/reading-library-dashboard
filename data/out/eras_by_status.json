@@ -2,7 +2,7 @@
 {
 "status": "Read",
 "era": "Antiquity (to 500)",
-"books": 26
+"books": 25
 },
 {
 "status": "Read",
@@ -17,7 +17,7 @@
 {
 "status": "Read",
 "era": "1800s",
-"books": 33
+"books": 35
 },
 {
 "status": "Read",
@@ -32,7 +32,7 @@
 {
 "status": "Read",
 "era": "2000s",
-"books": 79
+"books": 83
 },
 {
 "status": "Read",
@@ -42,22 +42,22 @@
 {
 "status": "Unread",
 "era": "Antiquity (to 500)",
-"books": 13
+"books": 12
 },
 {
 "status": "Unread",
 "era": "Medieval (500–1499)",
-"books": 15
+"books": 14
 },
 {
 "status": "Unread",
 "era": "1500–1799",
-"books": 34
+"books": 33
 },
 {
 "status": "Unread",
 "era": "1800s",
-"books": 54
+"books": 52
 },
 {
 "status": "Unread",
@@ -67,12 +67,12 @@
 {
 "status": "Unread",
 "era": "1950–1999",
-"books": 72
+"books": 73
 },
 {
 "status": "Unread",
 "era": "2000s",
-"books": 95
+"books": 118
 },
 {
 "status": "Unread",
@@ -97,26 +97,26 @@
 {
 "status": "Wishlist",
 "era": "1800s",
-"books": 24
+"books": 25
 },
 {
 "status": "Wishlist",
 "era": "1900–1949",
-"books": 52
+"books": 54
 },
 {
 "status": "Wishlist",
 "era": "1950–1999",
-"books": 210
+"books": 218
 },
 {
 "status": "Wishlist",
 "era": "2000s",
-"books": 207
+"books": 211
 },
 {
 "status": "Wishlist",
 "era": "No year",
-"books": 0
+"books": 11
 }
 ]

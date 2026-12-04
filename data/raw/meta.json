@@ -1,11 +1,11 @@
 {
- "pulled": "2026-10-16",
- "source": "Notion connector, SQL mode, 100 rows per call, ORDER BY url; raw columns only, rows verbatim",
+ "pulled": "2026-12-04",
+ "source": "Notion connector, view mode, 100 rows per call; raw columns only, sorted by url",
  "rows": {
-  "authors": 955,
-  "books": 1064,
-  "editions": 620,
-  "reads": 233
+  "authors": 1011,
+  "books": 1115,
+  "editions": 648,
+  "reads": 241
  },
  "columns": {
   "authors": [
