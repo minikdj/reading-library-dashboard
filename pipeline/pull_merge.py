@@ -11,6 +11,15 @@ its as-of date.
 
 Usage: python3 pipeline/pull_merge.py [--pages DIR] [--pulled YYYY-MM-DD] [--keep-pages]
                                       [--expect reads=233,books=1064,...]
+       python3 pipeline/pull_merge.py --from-views [--pages DIR] [--pulled YYYY-MM-DD] [--keep-pages] [--expect ...]
+
+--from-views (preferred since 2026-12-04; uses none of the workspace's SQL / rows-mode allowance): each page
+file is a view-mode reply ({"results": [...], "has_more": ..., "next_cursor": ...}) from paging an unfiltered
+view of the database with page_size 100, saved as data/raw/pages/<db>_v<n>.json for n = 1, 2, 3, ... in the
+order fetched. View mode returns every property, formulas and rollups as unresolved references; this keeps
+only the raw COLUMNS (absent ones as null, userDefined:ID as a number), sorts by url, and applies the same
+row and count checks. Checks: pages numbered 1..N with no gap, every page but the last has has_more true,
+the last has has_more false, no duplicate urls, --expect counts.
 
 Each page file may be the connector's reply object ({"results": [...], "has_more": ...}) or
 the bare row list. Checks, any of which fails the run (exit 1) without touching data/raw:
@@ -57,6 +66,40 @@ def rows_of(obj, path):
             if isinstance(obj.get(k), list): return obj[k]
     sys.exit(f'{path}: expected a row list or an object with a "results" list')
 
+def from_view(row, db):
+    """A view-mode row as the raw row the SQL pull gave: the raw columns only, in order, absent ones as null."""
+    out = {c: row.get(c) for c in COLUMNS[db]}
+    if isinstance(out.get('userDefined:ID'), str) and out['userDefined:ID'].isdigit():
+        out['userDefined:ID'] = int(out['userDefined:ID'])
+    return out
+
+def merge_views(pages_dir, errors):
+    merged = {}
+    for db in DATABASES:
+        offs = {}
+        for f in glob.glob(f'{pages_dir}/{db}_v*.json'):
+            m = re.search(rf'{db}_v(\d+)\.json$', f)
+            if m: offs[int(m.group(1))] = f
+        if not offs:
+            errors.append(f'{db}: no page files {pages_dir}/{db}_v<n>.json'); continue
+        if sorted(offs) != list(range(1, max(offs) + 1)):
+            errors.append(f'{db}: pages {sorted(offs)} should be 1..{max(offs)}'); continue
+        rows = []
+        for n in sorted(offs):
+            obj = json.load(open(offs[n]))
+            more = obj.get('has_more') if isinstance(obj, dict) else None
+            last = n == max(offs)
+            if more is None:
+                errors.append(f'{db}: page {n} is not a view-mode reply (no has_more)')
+            elif more == last:
+                errors.append(f'{db}: page {n} has has_more {more}; ' + ('the pull stopped early' if last else 'a later page was fetched after the end'))
+            rows.extend(from_view(r, db) for r in rows_of(obj, offs[n]))
+        if not rows:
+            errors.append(f'{db}: no rows'); continue
+        rows.sort(key=lambda r: r.get('url') or '')
+        merged[db] = rows
+    return merged
+
 def main():
     if '--print-sql' in sys.argv:
         for db in DATABASES: print(f'-- {db}\n{sql(db)}\n')
@@ -68,7 +111,15 @@ def main():
     for part in (arg('--expect', '') or '').split(','):
         if part: k, v = part.split('='); expect[k.strip()] = int(v)
     errors, merged, counts = [], {}, {}
-    for db in DATABASES:
+    views = '--from-views' in sys.argv
+    for db, rows in (merge_views(pages_dir, errors).items() if views else []):
+        urls = [r.get('url') for r in rows]
+        if len(set(urls)) != len(urls):
+            errors.append(f'{db}: {len(urls) - len(set(urls))} duplicate url(s); the data changed mid-pull')
+        if db in expect and expect[db] != len(rows):
+            errors.append(f'{db}: {len(rows)} rows merged but --expect says {expect[db]}')
+        merged[db] = rows; counts[db] = len(rows)
+    for db in ([] if views else DATABASES):
         files = glob.glob(f'{pages_dir}/{db}_*.json')
         offs = {}
         for f in files:
@@ -109,7 +160,8 @@ def main():
     for db, rows in merged.items():
         json.dump(rows, open(f'{RAW}/{db}.json', 'w'))  # same serialisation as the original pull
     meta = {'pulled': pulled,
-            'source': f'Notion connector, SQL mode, {PAGE} rows per call, ORDER BY url; raw columns only, rows verbatim',
+            'source': (f'Notion connector, view mode, {PAGE} rows per call; raw columns only, sorted by url' if views else
+                       f'Notion connector, SQL mode, {PAGE} rows per call, ORDER BY url; raw columns only, rows verbatim'),
             'rows': counts, 'columns': COLUMNS, 'data_sources': DATABASES}
     json.dump(meta, open(f'{RAW}/meta.json', 'w'), indent=1)
     print('merged', counts, 'pulled', pulled)

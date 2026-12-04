@@ -832,7 +832,7 @@ class Library:
     def load_raw(self, raw_dir):
         """Books, Authors and Reads from data/raw/*.json (the dashboard's pull), for offline runs."""
         rd = Path(raw_dir)
-        pid = lambda u: u[23:]  # noqa: E731
+        pid = lambda u: u.rstrip('/')[-32:]  # noqa: E731  (the id, with or without /p/ in the url)
         for a in json.loads(rd.joinpath('authors.json').read_text(encoding='utf-8')):
             self.authors[pid(a['url'])] = a.get('Name') or ''
         rows = []

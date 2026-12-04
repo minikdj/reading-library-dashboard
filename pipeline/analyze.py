@@ -40,7 +40,9 @@ TODAY, today_src = as_of_date()
 print('as of', TODAY, f'({today_src})')
 
 def pid(url):
-    return url[23:] if url else None  # substr(url,24) in SQL is 1-based
+    # the page id is the url's last 32 hex characters, whether it reads https://app.notion.com/<id> (SQL in
+    # 2026-10) or https://app.notion.com/p/<id> (view mode and rows mode; url[23:] would give "p/<id>")
+    return url.rstrip('/')[-32:] if url else None
 
 def rel(v):
     if not v: return []
