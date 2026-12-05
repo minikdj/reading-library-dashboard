@@ -1287,6 +1287,20 @@ class SyncQueue:
 
 # ---------------------------------------------------------------- the run
 HEX32 = re.compile(r'^[0-9a-f]{32}$')
+
+
+def bare_id(x):
+    """A Notion page id without dashes: the API gives dashed ids, Dan's answers and the pulls give bare ones."""
+    return (x or '').replace('-', '').lower()
+
+
+LANDED = ('logged', 'already', 'tagged', 'created')  # handle() results that settle a queued event
+
+
+def landed_label(res):
+    """What a settled event was logged to: the Read for a progress event, the Book for a wishlist event."""
+    target = res.get('read') or res.get('book') or {}
+    return target.get('title', '')
 REOPEN_DAYS = 14   # a Read closed by the sync is reopened by progress within this many days; later progress is a reread
 AGREE_DAYS = 2     # a Finished/DNF attaches quietly to a closed Read whose Ended is this close
 SYNC_CLOSE_NOTE = 'Closed from Goodreads'
@@ -1334,8 +1348,8 @@ class Run:
 
     def book_from_answer(self, answer):
         a = answer.strip()
-        if HEX32.match(a.replace('-', '')):
-            return self.books_by_id.get(a.replace('-', ''))
+        if HEX32.match(bare_id(a)):
+            return next((b for i, b in self.books_by_id.items() if bare_id(i) == bare_id(a)), None)
         book, _ = self.lib.match(a, None)
         if book:
             return book
@@ -1346,7 +1360,7 @@ class Run:
         a = answer.strip()
         reads = self.store.reads_for_book(book_id) if book_id else []
         if HEX32.match(a.replace('-', '')):
-            return next((r for r in reads if r['id'] == a.replace('-', '')), None)
+            return next((r for r in reads if bare_id(r['id']) == bare_id(a)), None)
         hits = [r for r in reads if r['title'].lower() == a.lower()] or [r for r in reads if r['title'].lower().startswith(a.lower())]
         return hits[0] if len(hits) == 1 else None
 
@@ -1354,7 +1368,7 @@ class Run:
         a = answer.strip().lower()
         eds = self.store.editions_for_book(book_id)
         if HEX32.match(a.replace('-', '')):
-            return next((e for e in eds if e['id'] == a.replace('-', '')), None)
+            return next((e for e in eds if bare_id(e['id']) == bare_id(a)), None)
         hits = [e for e in eds if a == (e['format'] or '').lower() or a == copy_label(e).lower() or a in e['title'].lower()
                 or (e['publisher'] and a in e['publisher'].lower())]
         owned = [e for e in hits if e['owned']]
@@ -1470,9 +1484,10 @@ class Run:
         return read
 
     # ---- the wishlist
-    def wishlist(self, ev):
-        """'Wants to read': tag the Book (Goodreads WTR + Wishlisted), creating Author and Book per the runbook when missing."""
-        book, why = self.find_book(ev)
+    def wishlist(self, ev, book=None):
+        """'Wants to read': tag the Book (Goodreads WTR + Wishlisted), creating Author and Book per the runbook when missing.
+        `book` is the Book Dan named in an answer; without it the event is matched by title."""
+        book, why = (book, '') if book else self.find_book(ev)
         day = local_date(ev['at']) or self.store.today
         if not book and why.startswith('several'):
             log('UNMATCHED', 'wishlisted', ev['title'], '-', why)
@@ -1557,7 +1572,7 @@ class Run:
     def handle(self, ev, book=None, read=None, force_new=False, force_reopen=False, stray=False):
         """Write one event. Returns {'status': logged | already | stray | unmatched | no_read | finish_mismatch | reread_or_reopen | skipped, ...}."""
         if ev['kind'] == 'wishlisted':
-            return self.wishlist(ev)
+            return self.wishlist(ev, book=book)
         if ev['kind'] not in KIND_NAME:
             log('skipped', ev['kind'], ev['title'], '(not handled yet)')
             return {'status': 'skipped'}
@@ -1782,8 +1797,8 @@ class Run:
                 return
             res = self.handle(ev, book=book, read=target)
         self.count(res)
-        if res['status'] in ('logged', 'already'):
-            self.queue.resolve(row, 'Answered', proposed=f"applied: logged to {res['read']['title']}")
+        if res['status'] in LANDED:
+            self.queue.resolve(row, 'Answered', proposed=f"applied: logged to {landed_label(res)}")
         else:
             self.queue.note(row, f'could not apply “{answer}”: {res.get("why", res["status"])}')
 
@@ -1857,8 +1872,8 @@ class Run:
                 continue
             res = self.guarded(f"pending {row['key']}", self.handle, row['event'])
             self.count(res)
-            if res['status'] in ('logged', 'already'):
-                self.queue.resolve(row, 'Answered', answer=f"auto: logged to {res['read']['title']}")
+            if res['status'] in LANDED:
+                self.queue.resolve(row, 'Answered', answer=f"auto: logged to {landed_label(res)}")
 
     def feed(self, events):
         events = sorted(events, key=lambda e: e['at'] or '')
