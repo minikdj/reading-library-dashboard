@@ -1505,6 +1505,50 @@ class WishlistTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------- step 6: hardening
+class QueuedWishlistTests(unittest.TestCase):
+    """2026-12-05: an Unmatched-book question about a wishlist event, answered with a Book's page id, crashed the run
+    (KeyError 'read'), and the live API's dashed ids never matched the answer. Pages here get dashed ids, as from Notion."""
+
+    def setUp(self):
+        self.ws = Workspace()
+        self.ev = gs.parse_update(wtr_item('ReadStatus950', 'Sat, 28 Nov 2026 12:00:00 -0500', '34449', 'The Makioka Sisters', "Jun'ichirō Tanizaki"))
+
+    def dashed_book(self, t, lists=(), wishlisted=None):
+        bare = f'{0x42d1b15c8b7781ff9d9ff6baee9f6b5f:032x}'
+        dashed = f'{bare[:8]}-{bare[8:12]}-{bare[12:16]}-{bare[16:20]}-{bare[20:]}'
+        self.ws.n.seed(BOOKS_DS, {'Title': title(t), 'Author': rel(None), 'Lists': {'multi_select': [{'name': x} for x in lists]},
+                                  'Wishlisted': date(wishlisted), 'Notes': text(''), 'Source': select('Goodreads'),
+                                  'Original year': {'number': 1948}, 'Pages': {'number': None}}, page_id=dashed)
+        return dashed, bare
+
+    def lists(self, book):
+        return [o['name'] for o in self.ws.n.prop(book, 'Lists')['multi_select']]
+
+    def test_answer_with_a_bare_page_id_lands_on_a_dashed_book(self):
+        dashed, bare = self.dashed_book('The Makioka Sisters (Vintage)')  # title differs, so only the id can match it
+        row = self.ws.question('Unmatched book', 'Which Book?', 'event:' + self.ev['guid'], event=self.ev, guid=self.ev['guid'], answer=bare)
+        self.ws.sync([])
+        q = gs.queue_norm(self.ws.n.retrieve_page(row))
+        self.assertEqual(q['status'], 'Answered')
+        self.assertIn('The Makioka Sisters (Vintage)', q['proposed'])
+        self.assertEqual(self.lists(dashed), ['Goodreads WTR'])
+        self.assertEqual(self.ws.n.prop(dashed, 'Wishlisted')['date']['start'], '2026-11-28')
+
+    def test_pending_wishlist_event_settles_once_the_book_exists(self):
+        dashed, _ = self.dashed_book('The Makioka Sisters', lists=['Goodreads WTR'], wishlisted='2026-11-28')
+        row = self.ws.question('Unmatched book', 'Which Book?', 'event:' + self.ev['guid'], event=self.ev, guid=self.ev['guid'])
+        self.ws.sync([])  # no answer: retry_pending re-matches by title and must not need a Read
+        q = gs.queue_norm(self.ws.n.retrieve_page(row))
+        self.assertEqual(q['status'], 'Answered')
+        self.assertEqual(q['answer'], 'auto: logged to The Makioka Sisters')
+        self.assertEqual(self.ws.n.updates(dashed), [])
+
+    def test_answer_ids_match_dashed_or_bare(self):
+        self.assertEqual(gs.bare_id('42D1B15C-8b77-81ff-9d9f-f6baee9f6b5f'), '42d1b15c8b7781ff9d9ff6baee9f6b5f')
+        self.assertEqual(gs.landed_label({'status': 'already', 'book': {'title': 'X'}}), 'X')
+        self.assertEqual(gs.landed_label({'status': 'logged', 'read': {'title': 'R'}, 'book': {'title': 'X'}}), 'R')
+
+
 class FetchTests(unittest.TestCase):
     def test_fetch_retries_then_succeeds(self):
         calls = []
