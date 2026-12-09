@@ -1067,6 +1067,20 @@ class Store:
         hits.sort(key=lambda r: r['started'], reverse=True)
         return hits[0] if hits else None
 
+    def started_row(self, read_id):
+        """The Read's Started row in the Reading log ({id, name}), the newest if there are several; None offline."""
+        if not self.notion or not is_page_id(read_id):
+            return None
+        rows = self.notion.query_all(cfg('NOTION_LOG_DS'), {'and': [
+            {'property': 'Read', 'relation': {'contains': read_id}}, {'property': 'Kind', 'select': {'equals': 'Started'}}]})
+        if not rows:
+            return None
+        rows.sort(key=lambda r: prop_date(r['properties'].get('When')) or '')
+        return {'id': rows[-1]['id'], 'name': prop_text(rows[-1]['properties'].get('Name'))}
+
+    def update_log(self, page_id, props):
+        return self._update(page_id, props)
+
     def last_progress_page(self, read_id):
         pages = [r['page'] for r in self.log_rows(read_id, 'Progress') if r['page'] is not None]
         return pages[-1] if pages else None
@@ -1106,6 +1120,42 @@ class Store:
 
 
 # ---------------------------------------------------------------- writes
+ROMAN = {'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100, 'd': 500, 'm': 1000}
+
+
+def roman(s):
+    """xxiv -> 24 (front matter is numbered in Roman numerals); None if s is not one."""
+    s = (s or '').lower()
+    if not s or any(c not in ROMAN for c in s):
+        return None
+    total = 0
+    for i, c in enumerate(s):
+        v = ROMAN[c]
+        total += -v if i + 1 < len(s) and ROMAN[s[i + 1]] > v else v
+    return total
+
+
+def parse_start_answer(answer):
+    """A Start page answer -> (page started on, front-matter pages), or None.
+    '1' -> (1, 0); 'from 120' or '120' -> (120, 0); 'front 24' / 'front xxiv' -> (1, 24); 'from 120, front 24' -> (120, 24)."""
+    a = answer.strip().lower()
+    front = 0
+    m = re.search(r'front(?:\s*matter)?\s*(?:of\s*)?(\d+|[ivxlcdm]+)\b', a)
+    if m:
+        front = int(m.group(1)) if m.group(1).isdigit() else roman(m.group(1))
+        if front is None:
+            return None
+        a = (a[:m.start()] + a[m.end():]).strip(' ,;+&')
+        a = re.sub(r'^(and|plus)\s+|\s+(and|plus)$', '', a).strip(' ,;+&')
+    page = 1
+    if a:
+        m = re.fullmatch(r'(?:from|at|on)?\s*(?:p\.?|page)?\s*(\d{1,5})', a)
+        if not m or int(m.group(1)) < 1:
+            return None
+        page = int(m.group(1))
+    return page, front
+
+
 def log_props(ev, book, read):
     when = ev['at'] or now_iso()
     day = local_date(when)
@@ -1134,7 +1184,7 @@ def log_props(ev, book, read):
 
 # ---------------------------------------------------------------- the Sync queue
 QUEUE_KINDS = ['Edition', 'Pages read', 'Reread or reopen', 'Edition change', 'Finish date', 'Unmatched book', 'No open Read',
-               'Still reading', 'Book created', 'Wishlist removed', 'Gap', 'Sync run']
+               'Still reading', 'Book created', 'Wishlist removed', 'Gap', 'Start page', 'Sync run']
 QUEUE_STATUSES = ['Open', 'Answered', 'Dismissed', 'Done']
 DROP_ANSWERS = {'drop', 'skip', 'ignore', 'dismiss', 'no'}
 
@@ -1586,6 +1636,7 @@ class Run:
             self.state['book_cache'][ev['gr_book_id']] = book['id']
         day = local_date(ev['at'])
         kind_name = KIND_NAME[kind]
+        derived_start = False  # set when this event opens a Read that Goodreads never gave a start for
         if not read:
             read = self.store.open_read(book['id'])
             if read and day and kind != 'started' and read.get('started') and day < read['started'] and not read.get('dates_estimated'):
@@ -1628,6 +1679,7 @@ class Run:
                         return too_old
                     else:
                         read = self.create_read(book, day, True, f'{kind_name} on a reread with no Started event; start date estimated')
+                        derived_start = True
                 elif gap <= REOPEN_DAYS and not force_new:
                     if force_reopen or self.sync_closed(recent):
                         read = self.reopen(recent, f"Reopened by Dan's answer {self.store.today}" if force_reopen else f'Reopened from Goodreads {self.store.today}: progress continued')
@@ -1640,6 +1692,7 @@ class Run:
                     read = self.create_read(book, day, kind != 'started' or bool(ev.get('estimated')),
                                             'start date estimated from the currently-reading shelf' if ev.get('estimated') else
                                             ('progress on a read with no Started event; start date estimated' if kind != 'started' else ''))
+                    derived_start = kind != 'started'
             elif not recent:
                 if kind in ('finished', 'dnf'):
                     log('NO READ AT ALL', kind, book['title'])
@@ -1649,6 +1702,7 @@ class Run:
                 read = self.create_read(book, day, kind != 'started' or bool(ev.get('estimated')),
                                         'start date estimated from the currently-reading shelf' if ev.get('estimated') else
                                         ('progress on a read with no Started event; start date estimated' if kind != 'started' else ''))
+                derived_start = kind != 'started'
         if not read:
             log('NO OPEN READ', kind, book['title'])
             return {'status': 'no_read', 'book': book, 'why': f"no open Read in Notion for {book['title']}"}
@@ -1661,6 +1715,8 @@ class Run:
                 self.queue.ask('Edition change', f'Goodreads now shows “{book["title"]}” with {ev["total"]} pages (was {prior[-1]:g}); the Read keeps its copy ({copy_label(current)}). Change it?',
                                f'edchange:{read["id"]}:{ev["total"]}', book=book['id'], read=read['id'], default_applied=True, proposed='unchanged',
                                options=' / '.join(copy_label(e) for e in eds if e['owned']) + '; Confirm keeps it')
+        if derived_start:
+            self.derived_start(read, book, day, ev)
         if self.store.already_logged(ev['guid']):
             status = 'already'
             log('already in the log', ev['guid'])
@@ -1691,6 +1747,22 @@ class Run:
         if kind in ('finished', 'dnf') and day and not read['outcome']:
             self.close_read(read, kind, day, book, ev=ev)
         return {'status': status, 'book': book, 'read': read}
+
+    def derived_start(self, read, book, day, ev):
+        """A Read opened by a page update or a finish has no Goodreads start (the shelf skips a Book whose Read is already
+        open, so none follows). Log a Started row for it, at page 1 with no front matter by default, so the dashboard
+        counts the first update's pages from the beginning, and ask Dan where he really started (runbook 2026-12-09)."""
+        start = {'kind': 'started', 'title': ev['title'], 'author': ev.get('author'), 'gr_book_id': ev.get('gr_book_id'),
+                 'guid': f"Derived:{read['id']}:started", 'at': day, 'page': 1, 'note': None, 'source': 'derived',
+                 'raw': f"No Goodreads start: derived from the first {KIND_NAME[ev['kind']].lower()} update ({ev['guid']}); page 1 by default"}
+        if not self.store.log_exists(read['id'], 'Started', day, None, any_date=True):
+            self.store.create_log(start, book, read)
+            log('logged a derived start', book['title'], day, '-> page 1 (default)')
+        first = f"p. {ev['page']:g}" if ev.get('page') is not None else (f"{ev['percent']:g}%" if ev.get('percent') is not None else KIND_NAME[ev['kind']].lower())
+        self.queue.ask('Start page', f'Where did you start “{book["title"]}”? Goodreads never gave a start; your first update was {first} on {day} [default: page 1, no front matter]',
+                       f'start:{read["id"]}', book=book['id'], read=read['id'], default_applied=True,
+                       proposed='page 1, no front matter: every page up to the first update counts on its day',
+                       options="Answer '1' (from the beginning), 'front 24' or 'front xxiv' to also count front-matter pages, 'from 120' if you began partway, or 'from 120, front 24'; Confirm keeps page 1")
 
     def count(self, res):
         if res['status'] in ('logged', 'tagged', 'created'):
@@ -1759,6 +1831,8 @@ class Run:
                     self.apply_pages_answer(row, answer, confirm, read)
                 elif kind == 'Still reading':
                     self.apply_still_reading_answer(row, answer, confirm, book, read)
+                elif kind == 'Start page':
+                    self.apply_start_answer(row, answer, confirm, read)
                 else:
                     self.queue.resolve(row, 'Answered')  # Gap and the like: confirmed or answered, nothing to apply
             except RuntimeError as e:
@@ -1864,6 +1938,28 @@ class Run:
         kind = m.group(1).lower()
         self.close_read(read, kind, m.group(2), book, pages=int(m.group(3)) if m.group(3) else None, by_dan=True)
         self.queue.resolve(row, 'Answered', proposed=f'applied: {KIND_NAME[kind]} {m.group(2)}')
+
+    def apply_start_answer(self, row, answer, confirm, read):
+        if not read:
+            self.queue.note(row, 'could not apply: the Read no longer exists')
+            return
+        if not answer:
+            self.queue.resolve(row, 'Answered', answer='confirmed: page 1')
+            return
+        parsed = parse_start_answer(answer)
+        if not parsed:
+            self.queue.note(row, f"could not apply “{answer}”: answer 1, front N, from N, or from N, front N")
+            return
+        page, front = parsed
+        started = self.store.started_row(read['id'])
+        if not started:
+            self.queue.note(row, f'could not apply “{answer}”: {read["title"]} has no Started row in the Reading log')
+            return
+        name = re.sub(r' · Started( p\.\d+)? · ', f' · Started p.{page} · ', started['name'])
+        self.store.update_log(started['id'], {'Page': {'number': page}, 'Front matter': {'number': front or None}, 'Name': {'title': [{'text': {'content': name[:200]}}]}})
+        what = f'p. {page}' + (f' + {front} front-matter pages' if front else '')
+        self.store.update_read(read, {}, f'Start page {what} by Dan {self.store.today}')
+        self.queue.resolve(row, 'Answered', proposed=f'applied: started at {what}')
 
     def retry_pending(self):
         """Events that could not be written on an earlier run are tried again; the fix (a Read, a Book) usually came by chat."""

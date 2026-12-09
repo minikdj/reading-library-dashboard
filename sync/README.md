@@ -28,6 +28,7 @@ So page updates are now complete (the old feed kept about nine items and lost up
    - *Close* on Finished / DNF: Ended (never one Dan set), Outcome, on DNF Pages read = the last logged page; Notes "Closed from Goodreads <date>". A Read with Dan's own Pages read is closed too, and his figure is kept (no Pages read question); see the runbook decision of 2026-10-27.
    - *Reopen* when progress arrives within 14 days of a close the sync made (Notes "Reopened from Goodreads <date>: progress continued"). After a close Dan made it is a question. Later than 14 days is a reread.
    - *Started* is filled when blank and replaces an estimated one; a shelf date only fills a blank and stays flagged estimated.
+   - *Derived start*: a Read opened by a page update or a finish (Goodreads gave no start, and the currently-reading shelf skips a Book whose Read is already open) gets a Started row in the Reading log on its Started day, at page 1 with no front matter (Goodreads id `Derived:<read id>:started`), and a *Start page* question. The row is what the "Reading this week" dashboard counts the first update's pages from (2026-12-09).
    - A Finished followed by later progress in the same feed is a stray: skipped and noted once on the Read.
    - A changed Goodreads page total on an open Read is an *Edition change* question only. A closed Read's copy is never written by the sync.
 6. **Wishlist.** "Wants to read" and fenced to-read items add Lists `Goodreads WTR` and `Wishlisted`; a missing Book is created per the runbook (Author checked by Name and Sort name, Source Goodreads, no Edition, genres left for chat) with a *Book created* question. Books tagged Goodreads WTR that are no longer on the to-read shelf are reported in the log and `unmatched.json`, never untagged.
@@ -50,6 +51,7 @@ Every uncertain case is a row in the **Sync queue** (data source `4e8f45b7-8f9c-
 | Reread or reopen | progress on a Read Dan closed within 14 days | nothing | `reopen` or `reread` |
 | Finish date | a finish that disagrees with a closed Read, or lands on no Read | leaves Notion as is | `attach`, `close`, `new`, or a Read title |
 | Still reading | an open Read older than two days that is not on the currently-reading shelf | still reading (asked again after 14 days) | `still`, `finished YYYY-MM-DD [pages N]`, `dnf YYYY-MM-DD [pages N]` |
+| Start page | a Read the sync opened from a page update or a finish, so Goodreads gave no start | keeps the derived Started row at page 1, no front matter | `1`, `from N` (began partway), `front N` or `front xxiv` (front-matter pages to count), or `from N, front N` |
 | Edition change | Goodreads' page total changed on an open Read | keeps the copy | a copy, as for Edition |
 | Unmatched book | no, or several, Books match the title | leaves the event unlogged | a Notion Book title |
 | No open Read | progress with no Read to land on | leaves it unlogged | a Read title |
@@ -68,11 +70,12 @@ Every uncertain case is a row in the **Sync queue** (data source `4e8f45b7-8f9c-
 | When | date (with time) | the Goodreads timestamp (Pacific); dates elsewhere are Eastern |
 | Kind | select: Started / Progress / Finished / DNF | |
 | Page, Of pages, Percent | number | from "page N of M" / "N% done"; Percent has one decimal; Of pages is Goodreads' edition, information only |
+| Front matter | number | Started rows only: Roman-numeral pages read before page 1, counted with the first update (from a *Start page* answer) |
 | Source | select: Goodreads / Manual | |
-| Goodreads id | text | `ReadStatus…` / `UserStatus…` (feed), `Shelf<review>:<kind>:<date>` (shelf), `Timeline<review>:<n>` (backfill, `docs/GAP_FILL.md`), `Backfill:…` (by hand) |
+| Goodreads id | text | `ReadStatus…` / `UserStatus…` (feed), `Shelf<review>:<kind>:<date>` (shelf), `Derived:<read id>:started` (a start the sync derived), `Timeline<review>:<n>` (backfill, `docs/GAP_FILL.md`), `Backfill:…` (by hand) |
 | Note, Raw | text | the comment Dan attached; the feed sentence as received |
 
-Reads.Pages read stays Dan's own figure (pages actually read); Page here is where he was on a given day.
+Reads.Pages read stays Dan's own figure (pages actually read); Page here is where he was on a given day. On a Started row, Page is the page he began on (1 = the beginning), and the dashboard counts the first update from there (plus Front matter).
 
 ## Where it runs
 
@@ -99,6 +102,8 @@ python3 sync/backfill.py --apply [--dry-run]            write a timeline plan (d
 Files: `sync/state.json` (the Goodreads-id → Book cache, optional), `sync/unmatched.json` (mirror of the open questions and this run's report), `sync/feed_archive/<date>.jsonl` (the raw status items, appended by id; git-ignored), `~/Library/Logs/goodreads-sync.log` (launchd only).
 
 ## Changes
+
+- **2026-12-09** — A Read opened by a page update (or a finish) had no Started row: the status list is read before the shelves, so the update opened the Read and the currently-reading shelf then skipped the Book as already open. The "Reading this week" dashboard, which counts the first update from a start, showed those pages as 0 (*The Lord of the Rings*, p. 42 on 12-07). Such a Read now gets a derived Started row at page 1 and a *Start page* question (front matter in Arabic or Roman numerals, or a later starting page); the Reading log has a new *Front matter* number.
 
 - **2026-11-10 (2)** — Status times calibrated per run (above). Two guards for reruns over old history (`--since`): an update dated before the open Read's (non-estimated) Started goes to the earlier closed Read covering that day, or becomes a *No open Read* question; and an event older than 14 days never creates a Read (a question instead). Found by a full-history dry run that put June *Lonesome Dove* updates on the October reread and opened a June *Qur'an* Read.
 

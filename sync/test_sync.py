@@ -1102,7 +1102,7 @@ class ReopenTests(unittest.TestCase):
         self.assertEqual(_plain(new[0]['Read']['title']), 'Lonesome Dove · 2026 (reread)')
         self.assertTrue(new[0]['Dates estimated']['checkbox'])
         self.assertEqual(new[0]['Edition']['relation'][0]['id'], e1)
-        self.assertEqual([q['kind'] for q in report['questions']], ['Edition'])
+        self.assertEqual([q['kind'] for q in report['questions']], ['Edition', 'Start page'])
 
     def test_more_than_14_days_is_a_reread(self):
         e1 = self.ws.edition('Lonesome Dove — S&S · Kindle', self.book, 'Kindle', 'Simon & Schuster')
@@ -1120,7 +1120,7 @@ class ReopenTests(unittest.TestCase):
         self.assertIn('Kindle', q['proposed'])
         self.assertIn('Paper', q['options'])
         rows = self.ws.n.creates(LOG_DS)
-        self.assertEqual(len(rows), 1)
+        self.assertEqual([r['Kind']['select']['name'] for r in rows], ['Started', 'Progress'])  # the derived start, then the update
 
 
 class CreateTests(unittest.TestCase):
@@ -1210,6 +1210,83 @@ class CreateTests(unittest.TestCase):
         self.assertEqual(report['questions'][0]['kind'], 'Edition')
 
 
+class StartPageTests(unittest.TestCase):
+    """A Read opened by a page update has no Goodreads start: the sync logs one at page 1 and asks where Dan started (2026-12-09)."""
+
+    def setUp(self):
+        self.ws = Workspace()
+        self.book = self.ws.book('The Lord of the Rings', 'J.R.R. Tolkien')
+        self.ws.edition('The Lord of the Rings — HMH · Paper', self.book, 'Paper', 'HMH')
+        self.ws.read('The Lord of the Rings · 2025', self.book, started='2025-01-07', ended='2025-02-19', outcome='Finished', pages_read=1500)
+        self.prog = progress_item('UserStatus900', 'Mon, 07 Dec 2026 21:12:00 -0500', '33', 'The Lord of the Rings', 42, 1228)
+        self.now = '2026-12-08T09:00:00-05:00'
+
+    def started_rows(self):
+        return [p for p in self.ws.n.pages.values() if p['ds'] == LOG_DS and (p['properties'].get('Kind') or {}).get('select', {}).get('name') == 'Started']
+
+    def test_progress_on_a_reread_logs_a_start_at_page_1_and_asks(self):
+        report, _ = self.ws.sync([self.prog], now=self.now)
+        read = self.ws.n.creates(READS_DS)[0]
+        rows = self.ws.n.creates(LOG_DS)
+        self.assertEqual([r['Kind']['select']['name'] for r in rows], ['Started', 'Progress'])
+        start = rows[0]
+        self.assertEqual((start['Page']['number'], start['When']['date']['start']), (1, '2026-12-07'))
+        self.assertEqual(_plain(start['Name']['title']), 'The Lord of the Rings · Started p.1 · 2026-12-07')
+        self.assertTrue(_plain(start['Goodreads id']['rich_text']).startswith('Derived:'))
+        self.assertEqual(read['Started']['date']['start'], '2026-12-07')
+        q = [q for q in report['questions'] if q['kind'] == 'Start page'][0]
+        self.assertTrue(q['default_applied'])
+        self.assertIn('p. 42', q['question'])
+        self.assertIn('front', q['options'])
+
+    def test_a_rerun_adds_nothing(self):
+        self.ws.sync([self.prog], now=self.now)
+        self.ws.sync([self.prog], now=self.now)
+        self.assertEqual(len(self.started_rows()), 1)
+        self.assertEqual(len(self.ws.queue_rows(kind='Start page')), 1)
+
+    def test_a_goodreads_start_needs_no_question(self):
+        start = started_item('ReadStatus901', 'Mon, 07 Dec 2026 20:00:00 -0500', '33', 'The Lord of the Rings')
+        report, _ = self.ws.sync([start, self.prog], now=self.now)
+        self.assertNotIn('Start page', [q['kind'] for q in report['questions']])
+        self.assertEqual(len(self.started_rows()), 1)
+
+    def answer(self, text, confirm=False):
+        self.ws.sync([self.prog], now=self.now)
+        row = self.ws.queue_rows(kind='Start page')[0]
+        self.ws.n.pages[row['id']]['properties']['Answer'] = {'rich_text': [{'text': {'content': text}, 'plain_text': text}]}
+        self.ws.n.pages[row['id']]['properties']['Confirm'] = {'checkbox': confirm}
+        self.ws.sync([], now='2026-12-09T09:00:00-05:00')
+        return self.started_rows()[0]['properties'], gs.queue_norm(self.ws.n.retrieve_page(row['id']))
+
+    def test_answer_front_matter_in_roman_numerals(self):
+        props, row = self.answer('front xxiv')
+        self.assertEqual((props['Page']['number'], props['Front matter']['number']), (1, 24))
+        self.assertEqual((row['status'], row['proposed']), ('Answered', 'applied: started at p. 1 + 24 front-matter pages'))
+
+    def test_answer_from_a_later_page(self):
+        props, row = self.answer('from 120')
+        self.assertEqual((props['Page']['number'], props['Front matter']['number']), (120, None))
+        self.assertEqual(_plain(props['Name']['title']), 'The Lord of the Rings · Started p.120 · 2026-12-07')
+
+    def test_confirm_keeps_page_1(self):
+        props, row = self.answer('', confirm=True)
+        self.assertEqual(props['Page']['number'], 1)
+        self.assertEqual(row['status'], 'Answered')
+
+    def test_a_bad_answer_is_noted_not_applied(self):
+        props, row = self.answer('somewhere near the start')
+        self.assertEqual(props['Page']['number'], 1)
+        self.assertEqual(row['status'], 'Open')
+        self.assertIn('could not apply', row['proposed'])
+
+    def test_parse_start_answer(self):
+        cases = {'1': (1, 0), '120': (120, 0), 'from p. 120': (120, 0), 'front 24': (1, 24), 'front matter xii': (1, 12),
+                 'from 120, front 24': (120, 24), 'page 1 plus front xii': (1, 12), '0': None, 'hello': None}
+        for a, want in cases.items():
+            self.assertEqual(gs.parse_start_answer(a), want, a)
+
+
 class EditionSignalTests(unittest.TestCase):
     def setUp(self):
         self.ws = Workspace()
@@ -1240,8 +1317,8 @@ class EditionSignalTests(unittest.TestCase):
         new = self.ws.n.creates(READS_DS)
         self.assertEqual(len(new), 1)
         self.assertEqual(new[0]['Edition']['relation'][0]['id'], self.e1)
-        self.assertEqual([q['kind'] for q in report['questions']], ['Edition'])
-        self.assertEqual(len(self.ws.n.creates(LOG_DS)), 1)
+        self.assertEqual([q['kind'] for q in report['questions']], ['Edition', 'Start page'])
+        self.assertEqual([r['Kind']['select']['name'] for r in self.ws.n.creates(LOG_DS)], ['Started', 'Progress'])
 
     def test_closed_reads_edition_is_never_written(self):
         r1 = self.ws.read('Lonesome Dove · 2025', self.book, started='2025-04-01', ended='2025-05-01', outcome='Finished', pages_read=858, edition=self.e1)
